@@ -328,4 +328,32 @@ describe("createSystemTransform", () => {
     transform(output);
     expect(output.system).toEqual(["base prompt", "PROTOCOL CONTENT"]);
   });
+
+  it("appends the guidance block once, after the protocol", () => {
+    const guidanceBlock = '<memoryhub-extraction-guidelines version="1.0" source="bundled">\nguidance text\n</memoryhub-extraction-guidelines>';
+    const transform = createSystemTransform(
+      "PROTOCOL CONTENT",
+      () => guidanceBlock,
+    );
+    const output = { system: [] };
+    transform(output);
+    transform(output);
+    expect(output.system).toEqual(["PROTOCOL CONTENT", guidanceBlock]);
+  });
+
+  it("skips guidance injection when the getter returns empty", () => {
+    const transform = createSystemTransform("PROTOCOL CONTENT", () => "");
+    const output = { system: [] };
+    transform(output);
+    expect(output.system).toEqual(["PROTOCOL CONTENT"]);
+  });
+
+  it("does not duplicate guidance when a different version is already present", () => {
+    const existing = '<memoryhub-extraction-guidelines version="1.0" source="bundled">\nold\n</memoryhub-extraction-guidelines>';
+    const updated = '<memoryhub-extraction-guidelines version="1.1" source="server">\nnew\n</memoryhub-extraction-guidelines>';
+    const transform = createSystemTransform("PROTOCOL CONTENT", () => updated);
+    const output = { system: ["PROTOCOL CONTENT", existing] };
+    transform(output);
+    expect(output.system).toEqual(["PROTOCOL CONTENT", existing]);
+  });
 });

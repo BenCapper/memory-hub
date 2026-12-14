@@ -2,6 +2,10 @@ import { vi } from "vitest";
 import { defineAdapterConformance } from "../../common/tests/conformance.js";
 import type { AdapterConformanceHarness } from "../../common/tests/conformance.js";
 import type { MemoryHubMcpClient } from "../../common/src/types.js";
+import {
+  createGuidanceManager,
+  formatGuidanceBlock,
+} from "../../common/src/guidance.js";
 import type { MemoryHubConfig } from "../src/config.js";
 import { parseConfig } from "../src/config.js";
 import { createBeforePromptBuildHook } from "../src/hooks.js";
@@ -46,6 +50,23 @@ const harness: AdapterConformanceHarness = {
       {} as never,
     );
     return result?.prependContext;
+  },
+  async runGuidanceInjection(client, config, withSession, guidanceLogger) {
+    const guidance = createGuidanceManager(
+      client as MemoryHubMcpClient,
+      guidanceLogger,
+    );
+    await guidance.refresh();
+    const hook = createBeforePromptBuildHook(
+      client as MemoryHubMcpClient,
+      config as MemoryHubConfig,
+      logger,
+      undefined,
+      withSession,
+      () => formatGuidanceBlock(guidance.get()),
+    );
+    const result = await hook({ messages: [] } as never, {} as never);
+    return result?.prependSystemContext ?? "";
   },
 };
 

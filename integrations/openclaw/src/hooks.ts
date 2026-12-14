@@ -47,6 +47,7 @@ export function createBeforePromptBuildHook(
   protocolContent?: string,
   withSession: <T>(operation: () => Promise<T>) => Promise<T> = (operation) =>
     operation(),
+  getGuidanceBlock: () => string = () => "",
 ) {
   return async (
     event: PluginHookBeforePromptBuildEvent,
@@ -54,12 +55,16 @@ export function createBeforePromptBuildHook(
   ): Promise<PluginHookBeforePromptBuildResult | void> => {
     const result: PluginHookBeforePromptBuildResult = {};
 
-    if (protocolContent) {
-      result.prependSystemContext = protocolContent;
+    const guidanceBlock = getGuidanceBlock();
+    if (protocolContent || guidanceBlock) {
+      result.prependSystemContext = [protocolContent, guidanceBlock]
+        .filter(Boolean)
+        .join("\n\n");
     }
+    const hasSystemContext = Boolean(result.prependSystemContext);
 
     if (!config.autoRecall.enabled) {
-      return protocolContent ? result : undefined;
+      return hasSystemContext ? result : undefined;
     }
 
     const userText = extractRecallQuery(event);
@@ -67,10 +72,10 @@ export function createBeforePromptBuildHook(
       logger.debug(
         "memoryhub: auto-recall skipped because the prompt event had no query text",
       );
-      return protocolContent ? result : undefined;
+      return hasSystemContext ? result : undefined;
     }
     if (userText.length < MIN_QUERY_LENGTH) {
-      return protocolContent ? result : undefined;
+      return hasSystemContext ? result : undefined;
     }
 
     try {
@@ -81,7 +86,7 @@ export function createBeforePromptBuildHook(
         withSession,
       );
       if (results.length === 0) {
-        return protocolContent ? result : undefined;
+        return hasSystemContext ? result : undefined;
       }
 
       const xml = formatMemories(results);
@@ -91,7 +96,7 @@ export function createBeforePromptBuildHook(
       logger.warn(
         `memoryhub: auto-recall failed: ${e instanceof Error ? e.message : "unknown error"}`,
       );
-      return protocolContent ? result : undefined;
+      return hasSystemContext ? result : undefined;
     }
   };
 }

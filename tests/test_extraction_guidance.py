@@ -53,3 +53,12 @@ def test_guidance_keeps_safety_and_non_invention_contracts():
 
     for required in ("credentials", "api keys", "unsupported inferences", "do not invent"):
         assert required in text
+
+
+def test_bundled_plugin_guidance_snapshot_matches_canonical_doc():
+    """The offline fallback copy shipped with the host plugins must match
+    the canonical guidance byte-for-byte (#687). If the canonical guidance
+    changes, re-copy it into integrations/common/ so plugin fallbacks do
+    not silently serve stale guidance."""
+    bundled = ROOT / "integrations/common/extraction-guidelines.md"
+    assert bundled.read_text() == GUIDANCE.read_text()

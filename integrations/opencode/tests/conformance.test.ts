@@ -2,8 +2,13 @@ import { vi } from "vitest";
 import { defineAdapterConformance } from "../../common/tests/conformance.js";
 import type { AdapterConformanceHarness } from "../../common/tests/conformance.js";
 import type { MemoryHubMcpClient, SharedPluginConfig } from "../../common/src/types.js";
+import {
+  createGuidanceManager,
+  formatGuidanceBlock,
+} from "../../common/src/guidance.js";
+import { PROTOCOL_CONTENT } from "../../common/src/protocol.js";
 import { createSessionManager } from "../src/session.js";
-import { createRecallEngine } from "../src/hooks.js";
+import { createRecallEngine, createSystemTransform } from "../src/hooks.js";
 import { resolveConfig } from "../src/config.js";
 import { createTools } from "../src/tools.js";
 
@@ -44,6 +49,20 @@ const harness: AdapterConformanceHarness = {
     );
     await recall.onChatMessage({ parts: [{ type: "text", text: query }] });
     return recall.pendingBlock() ?? undefined;
+  },
+  async runGuidanceInjection(client, config, _withSession, guidanceLogger) {
+    const guidance = createGuidanceManager(
+      client as MemoryHubMcpClient,
+      guidanceLogger,
+    );
+    await guidance.refresh();
+    const transform = createSystemTransform(
+      PROTOCOL_CONTENT,
+      () => formatGuidanceBlock(guidance.get()),
+    );
+    const output = { system: [] as string[] };
+    transform(output);
+    return output.system.join("\n\n");
   },
 };
 

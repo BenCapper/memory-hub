@@ -26,6 +26,11 @@ const runtime: McpRuntime = {
           request as Parameters<typeof client.callTool>[0],
         );
       },
+      readResource(request) {
+        return client.readResource(
+          request as Parameters<typeof client.readResource>[0],
+        );
+      },
     };
   },
 };

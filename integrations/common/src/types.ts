@@ -13,6 +13,7 @@ export interface MemoryHubMcpClient {
     action: string,
     params: Record<string, unknown>,
   ): Promise<unknown>;
+  readResource(uri: string): Promise<string>;
   close(): Promise<void>;
   isConnected(): boolean;
   resetSession(): void;

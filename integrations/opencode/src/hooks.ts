@@ -5,6 +5,7 @@ import {
   formatMemories as formatMemoriesXml,
   searchWithTimeout,
 } from "../../common/src/recall.js";
+import { GUIDANCE_BLOCK_MARKER } from "../../common/src/guidance.js";
 
 const MIN_QUERY_LENGTH = 5;
 
@@ -134,12 +135,23 @@ export function createRecallEngine(
 
 /**
  * Wire to `experimental.chat.system.transform`: appends the MemoryHub
- * bundled protocol to the system prompt. Idempotent.
+ * bundled protocol and the extraction guidance block to the system
+ * prompt. Each block is injected idempotently.
  */
-export function createSystemTransform(protocolContent: string) {
+export function createSystemTransform(
+  protocolContent: string,
+  getGuidanceBlock: () => string = () => "",
+) {
   return (output: { system: string[] }): void => {
     if (!output.system.includes(protocolContent)) {
       output.system.push(protocolContent);
+    }
+    const guidanceBlock = getGuidanceBlock();
+    if (
+      guidanceBlock &&
+      !output.system.some((part) => part.includes(GUIDANCE_BLOCK_MARKER))
+    ) {
+      output.system.push(guidanceBlock);
     }
   };
 }

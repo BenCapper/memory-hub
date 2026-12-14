@@ -1,6 +1,10 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
 import { PROTOCOL_CONTENT } from "../../common/src/protocol.js";
+import {
+  createGuidanceManager,
+  formatGuidanceBlock,
+} from "../../common/src/guidance.js";
 import { createSessionManager } from "../../common/src/session.js";
 import { parseConfig } from "./config.js";
 import { createMcpClient } from "./mcp-client.js";
@@ -39,6 +43,12 @@ const memoryHubPlugin = definePluginEntry({
       api.logger,
     );
 
+    // Fetch the canonical extraction guidance from the server resource and
+    // cache it; falls back to the bundled copy with an explicit warning if
+    // the server cannot be reached (#687).
+    const guidance = createGuidanceManager(mcpClient, api.logger);
+    void guidance.refresh();
+
     // V1: empty capability — runtime, promptBuilder, publicArtifacts, flushPlanResolver deferred
     api.registerMemoryCapability({});
 
@@ -56,6 +66,7 @@ const memoryHubPlugin = definePluginEntry({
           api.logger,
           PROTOCOL_CONTENT,
           session.withSession,
+          () => formatGuidanceBlock(guidance.get()),
         );
         return handler(args[0] as never, args[1] as never);
       },

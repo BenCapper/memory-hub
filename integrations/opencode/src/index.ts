@@ -1,5 +1,9 @@
 import type { Plugin, Hooks } from "@opencode-ai/plugin";
 import { PROTOCOL_CONTENT } from "../../common/src/protocol.js";
+import {
+  createGuidanceManager,
+  formatGuidanceBlock,
+} from "../../common/src/guidance.js";
 import { resolveConfig } from "./config.js";
 import { createMcpClient } from "./mcp-client.js";
 import { createTools } from "./tools.js";
@@ -41,6 +45,12 @@ export const MemoryHubPlugin: Plugin = async (_input, options) => {
   );
   const recall = createRecallEngine(mcpClient, config, logger, withSession);
 
+  // Fetch the canonical extraction guidance from the server resource and
+  // cache it for the session; falls back to the bundled copy with an
+  // explicit warning if the server cannot be reached (#687).
+  const guidance = createGuidanceManager(mcpClient, logger);
+  void guidance.refresh();
+
   logger.info(`initialized (server: ${config.server.url})`);
 
   const hooks: Hooks = {
@@ -60,7 +70,10 @@ export const MemoryHubPlugin: Plugin = async (_input, options) => {
     },
   };
 
-  const systemTransform = createSystemTransform(protocolContent);
+  const systemTransform = createSystemTransform(
+    protocolContent,
+    () => formatGuidanceBlock(guidance.get()),
+  );
   hooks["experimental.chat.system.transform"] = async (_input, output) => {
     systemTransform(output);
   };

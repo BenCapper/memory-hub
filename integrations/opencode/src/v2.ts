@@ -5,6 +5,11 @@ import {
   buildMemoryOperation,
 } from "../../common/src/memory-operations.js";
 import { PROTOCOL_CONTENT } from "../../common/src/protocol.js";
+import {
+  GUIDANCE_BLOCK_MARKER,
+  createGuidanceManager,
+  formatGuidanceBlock,
+} from "../../common/src/guidance.js";
 import { formatMemories, searchWithTimeout } from "../../common/src/recall.js";
 import { resolveConfig } from "./config.js";
 import { createLogger } from "./logger.js";
@@ -64,6 +69,14 @@ export const V2MemoryHubPlugin = Plugin.define({
 
     const client = createMcpClient(config.server.url);
     const { withSession } = createSessionManager(client, config.auth.apiKey, logger);
+
+    // Fetch and cache the canonical extraction guidance; falls back to the
+    // bundled copy with an explicit warning when the resource is
+    // unreachable (#687).
+    const guidance = createGuidanceManager(client, logger);
+    await guidance.refresh();
+    const guidanceBlock = formatGuidanceBlock(guidance.get());
+
     logger.info(`initialized (server: ${config.server.url})`);
 
     const registrations: Array<{ dispose: () => Promise<void> }> = [];
@@ -117,6 +130,19 @@ export const V2MemoryHubPlugin = Plugin.define({
     const contextRegistration = await ctx.session.hook("context", async (input) => {
       if (!input.system.some((part) => part.type === "text" && part.text === PROTOCOL_CONTENT)) {
         input.system.push({ type: "text", text: PROTOCOL_CONTENT });
+      }
+      if (
+        !input.system.some(
+          (part) => part.type === "text" && part.text === guidanceBlock,
+        ) &&
+        !input.system.some(
+          (part) =>
+            part.type === "text" &&
+            typeof part.text === "string" &&
+            part.text.includes(GUIDANCE_BLOCK_MARKER),
+        )
+      ) {
+        input.system.push({ type: "text", text: guidanceBlock });
       }
     });
     registrations.push(contextRegistration);

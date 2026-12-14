@@ -22,6 +22,19 @@ export {
 } from "./recall.js";
 export { createSessionManager, isSessionError } from "./session.js";
 export { PROTOCOL_CONTENT } from "./protocol.js";
+export {
+  BUNDLED_GUIDANCE,
+  GUIDANCE_BLOCK_MARKER,
+  GUIDANCE_URI,
+  createGuidanceManager,
+  formatGuidanceBlock,
+  parseGuidanceVersion,
+} from "./guidance.js";
+export type {
+  GuidanceInfo,
+  GuidanceLogger,
+  GuidanceManager,
+} from "./guidance.js";
 export type {
   MemoryHubMcpClient,
   SearchResultItem,

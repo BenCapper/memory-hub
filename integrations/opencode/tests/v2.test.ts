@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 const close = vi.fn(async () => undefined);
 const callMemory = vi.fn(async () => ({ memories: [{ content: "recalled" }] }));
+const readResource = vi.fn(async () =>
+  "# MemoryHub Extraction Guidelines\n\nVersion: 9.9\n\n## Extract\n- v2 server guidance\n",
+);
 const dispose = vi.fn(async () => undefined);
 const toolTransform = vi.fn(async (callback: (editor: any) => void) => {
   callback({ add: (tool: any) => tools.push(tool) });
@@ -29,7 +32,7 @@ vi.mock("../src/logger.js", () => ({
 }));
 
 vi.mock("../src/mcp-client.js", () => ({
-  createMcpClient: () => ({ close, callMemory }),
+  createMcpClient: () => ({ close, callMemory, readResource }),
 }));
 
 vi.mock("../src/session.js", () => ({
@@ -43,6 +46,10 @@ vi.mock("../../common/src/recall.js", () => ({
 
 import { V2MemoryHubPlugin } from "../src/v2.js";
 import { PROTOCOL_CONTENT } from "../../common/src/protocol.js";
+import {
+  GUIDANCE_BLOCK_MARKER,
+  GUIDANCE_URI,
+} from "../../common/src/guidance.js";
 import { DEFAULT_MEMORY_TOOL_NAMES } from "../../common/src/memory-operations.js";
 
 describe("OpenCode V2 plugin", () => {
@@ -68,6 +75,23 @@ describe("OpenCode V2 plugin", () => {
     const contextHook = sessionHook.mock.calls.find(([name]) => name === "context")?.[1];
     await contextHook(context);
     expect(context.system).toContainEqual({ type: "text", text: PROTOCOL_CONTENT });
+
+    // Guidance fetched from the server resource is injected alongside the
+    // protocol, idempotently (#687).
+    const guidanceParts = context.system.filter(
+      (part) => part.type === "text" && part.text.includes(GUIDANCE_BLOCK_MARKER),
+    );
+    expect(guidanceParts).toHaveLength(1);
+    expect(guidanceParts[0].text).toContain('version="9.9"');
+    expect(guidanceParts[0].text).toContain('source="server"');
+    expect(guidanceParts[0].text).toContain("v2 server guidance");
+    await contextHook(context);
+    expect(
+      context.system.filter(
+        (part) => part.type === "text" && part.text.includes(GUIDANCE_BLOCK_MARKER),
+      ),
+    ).toHaveLength(1);
+    expect(readResource).toHaveBeenCalledWith(GUIDANCE_URI);
 
     await cleanup?.();
     expect(dispose).toHaveBeenCalledTimes(3);

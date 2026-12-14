@@ -7,6 +7,7 @@ export interface McpTransport {
 export interface McpRuntimeClient {
   connect(transport: McpTransport): Promise<void>;
   callTool(request: { name: string; arguments: Record<string, unknown> }): Promise<unknown>;
+  readResource(request: { uri: string }): Promise<unknown>;
 }
 
 export interface McpRuntime {
@@ -135,6 +136,22 @@ export function createMcpClient(
     );
   }
 
+  async function readResource(uri: string): Promise<string> {
+    const activeClient = await ensureConnected();
+    const result = await activeClient.readResource({ uri });
+    const response = result as {
+      contents?: Array<{ text?: string }>;
+    };
+    const text = (response.contents ?? [])
+      .map((item) => (typeof item.text === "string" ? item.text : ""))
+      .filter(Boolean)
+      .join("\n");
+    if (!text.trim()) {
+      throw new McpClientError(`resource ${uri} returned no text content`);
+    }
+    return text;
+  }
+
   function resetSession(): void {
     generation++;
     connecting = null;
@@ -159,6 +176,7 @@ export function createMcpClient(
     connect,
     registerSession,
     callMemory,
+    readResource,
     close,
     isConnected: () => connected,
     resetSession,

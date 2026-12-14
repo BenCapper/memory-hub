@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMcpClient } from "../src/mcp-client.js";
 import { AUTO_RECALL_TIMEOUT_MS } from "../src/recall.js";
+import {
+  BUNDLED_GUIDANCE,
+  GUIDANCE_BLOCK_MARKER,
+  GUIDANCE_URI,
+  type GuidanceLogger,
+} from "../src/guidance.js";
 import type { McpRuntime } from "../src/mcp-client.js";
 import type { MemoryHubMcpClient, SharedPluginConfig } from "../src/types.js";
 import type { SessionLogger, SessionManager } from "../src/session.js";
@@ -34,6 +40,17 @@ export interface AdapterConformanceHarness {
     withSession: <T>(operation: () => Promise<T>) => Promise<T>,
     query: string,
   ): Promise<string | undefined>;
+  /**
+   * Run the adapter's system-instruction injection path with a guidance
+   * manager wired to the given client, and return the injected system
+   * content (protocol + guidance).
+   */
+  runGuidanceInjection(
+    client: MemoryHubMcpClient,
+    config: SharedPluginConfig,
+    withSession: <T>(operation: () => Promise<T>) => Promise<T>,
+    logger: GuidanceLogger,
+  ): Promise<string>;
 }
 
 function mockClient(
@@ -49,6 +66,7 @@ function mockClient(
       projectMemberships: [],
     }),
     callMemory: vi.fn().mockResolvedValue({ results: [{ content: "remembered" }] }),
+    readResource: vi.fn().mockResolvedValue(BUNDLED_GUIDANCE),
     close: vi.fn().mockResolvedValue(undefined),
     isConnected: vi.fn().mockReturnValue(true),
     resetSession: vi.fn(),
@@ -260,6 +278,53 @@ export function defineAdapterConformance(harness: AdapterConformanceHarness): vo
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    // Both hosts must retrieve the guidance resource and inject it with a
+    // stable, versioned marker (#687).
+    it("retrieves extraction guidance and injects it into system instructions", async () => {
+      const client = mockClient({
+        readResource: vi.fn().mockResolvedValue(
+          "# MemoryHub Extraction Guidelines\n\nVersion: 9.9\n\n## Extract\n- test guidance from server\n",
+        ),
+      });
+      const guidanceLogger = { info: vi.fn(), warn: vi.fn() };
+      const injected = await harness.runGuidanceInjection(
+        client,
+        harness.resolveConfig(options),
+        passthrough,
+        guidanceLogger,
+      );
+
+      expect(client.readResource).toHaveBeenCalledWith(GUIDANCE_URI);
+      expect(injected).toContain(GUIDANCE_BLOCK_MARKER);
+      expect(injected).toContain('version="9.9"');
+      expect(injected).toContain('source="server"');
+      expect(injected).toContain("test guidance from server");
+    });
+
+    // A missing/failing resource must fall back to the bundled copy with an
+    // explicit diagnostic — never a silent no-op (#687 acceptance).
+    it("falls back to bundled guidance with a diagnostic when the resource fails", async () => {
+      const client = mockClient({
+        readResource: vi.fn().mockRejectedValue(
+          new Error("resource unavailable"),
+        ),
+      });
+      const guidanceLogger = { info: vi.fn(), warn: vi.fn() };
+      const injected = await harness.runGuidanceInjection(
+        client,
+        harness.resolveConfig(options),
+        passthrough,
+        guidanceLogger,
+      );
+
+      expect(injected).toContain(GUIDANCE_BLOCK_MARKER);
+      expect(injected).toContain('source="bundled"');
+      expect(injected).toContain("Version: 1.0");
+      expect(guidanceLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining(GUIDANCE_URI),
+      );
     });
   });
 }
