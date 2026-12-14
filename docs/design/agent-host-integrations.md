@@ -45,9 +45,10 @@ provide host SDK bindings and translate host-specific inputs and outputs.
 
 | Location | Responsibility |
 |---|---|
-| `integrations/common/src/mcp-client.ts` | Host-neutral MCP connection lifecycle, tool calls, result handling, and transport cleanup. Each adapter supplies the MCP SDK runtime. |
+| `integrations/common/src/mcp-client.ts` | Host-neutral MCP connection lifecycle, tool calls, resource reads, result handling, and transport cleanup. Each adapter supplies the MCP SDK runtime. |
 | `integrations/common/src/session.ts` | Lazy session registration and bounded retry after recognized session errors. |
 | `integrations/common/src/memory-operations.ts` | Shared descriptions and mapping for the six `memoryhub_*` tools to `memory(action=...)`. |
+| `integrations/common/src/guidance.ts`, `integrations/common/extraction-guidelines.md` | Retrieval of the `memoryhub://extraction-guidelines` resource (#687), session-scoped caching, the versioned injection block, and the bundled fallback snapshot. See [extraction-guidance.md](extraction-guidance.md). |
 | `integrations/common/src/recall.ts` | Shared recall request construction, memory formatting, untrusted-data framing, timeout, and timer cleanup. |
 | `integrations/common/src/config.ts` | Shared configuration types, defaults, and normalization for fields used by both hosts. Credential lookup and host-only options remain in each adapter. |
 | `integrations/common/src/protocol.ts`, `integrations/common/memoryhub-rules.md` | One canonical set of protocol instructions, embedded in each plugin build. |

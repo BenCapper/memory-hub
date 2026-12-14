@@ -118,8 +118,11 @@ Dependencies are listed in `requirements.txt` (container builds use this, not py
 These components exist in the codebase (inherited from the fips-agents template) but are not used by the running server:
 
 - `src/core/server.py` (`UnifiedMCPServer`) -- template orchestrator, not invoked
-- `src/core/loaders.py` (`load_all`) -- dynamic discovery, tools bypass this
+- `src/core/loaders.py` (`load_all`) -- dynamic discovery, tools and resources bypass this
 - `src/prompts/` -- empty, no prompts registered
-- `src/resources/` -- empty, no resources registered
-- `src/middleware/` -- empty, no middleware deployed
 - `.fips-agents-cli/generators/` -- Jinja2 scaffolding templates, useful for adding new tools but not part of runtime
+
+Active components that the template did not originally wire: `src/resources/extraction_guidelines.py`
+(the `memoryhub://extraction-guidelines` resource, #687) and
+`src/middleware/actionable_errors.py` (`ActionableToolErrorsMiddleware`, #655). Both are registered
+explicitly in `src/main.py`.

@@ -526,3 +526,36 @@ This is an agent-design problem, not a MemoryHub problem. Mitigations:
 - **Don't write trivial things**: Skip "user asked me to read a file." Do write preferences, decisions, architecture choices.
 - **Use `manage_curation(action="report_contradiction", ...)`** when you notice behavior contradicting a stored memory.
 - **Use `update_memory`** (not `write_memory`) to revise an existing memory — it preserves version history.
+
+### Extraction guidance for host integrations
+
+The canonical rules for what to extract — the same rules this guide's write
+guidance follows — are exposed as a read-only MCP resource so hosts can
+inject them into agent instructions at runtime (#687):
+
+```text
+URI:      memoryhub://extraction-guidelines
+Content:  text/markdown — prompts/extraction-guidelines.md, verbatim
+Version:  meta.fastmcp.version in list_resources ("1.0"); also present in the
+          document's "Version:" line
+```
+
+The retrieval contract for any MCP-capable host:
+
+1. **Read, don't call.** It is a resource; use `read_resource`, not a tool
+   call. No session registration is required to read it.
+2. **Inject through your existing instruction path.** Add the retrieved
+   text to the system prompt or instruction file you already populate —
+   the bundled plugins append it next to their memory protocol; the CLI
+   embeds it in generated rule files.
+3. **Cache per session** (or per generation) and re-fetch on the next
+   session/generation — do not re-inject mid-session.
+4. **Fall back loudly.** If the resource is unreachable, embed your own
+   bundled copy of the guidance (or skip with a diagnostic) — never fail
+   silently.
+5. **Keep the wrapper.** Wrap the text in
+   `<memoryhub-extraction-guidelines version="…" source="…">…</memoryhub-extraction-guidelines>`
+   so consumers can detect it and injection stays idempotent.
+
+Full design (versioning, caching, fallback policy, what is intentionally
+*not* exposed): [docs/design/extraction-guidance.md](../design/extraction-guidance.md).

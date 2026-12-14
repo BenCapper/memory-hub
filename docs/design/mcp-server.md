@@ -49,6 +49,16 @@ Deployment is automated via `deploy/deploy.sh` which stages a build context, tri
 
 The write response includes curation feedback: `similar_count`, `nearest_id`, `nearest_score`, and `flags`. The calling agent's LLM decides what to do with ambiguous cases -- no MCP sampling is used, avoiding the HITL approval friction.
 
+### Resources
+
+The server exposes one read-only resource (#687):
+
+| URI | Content | Version metadata |
+|---|---|---|
+| `memoryhub://extraction-guidelines` | The canonical extraction guidance ([`prompts/extraction-guidelines.md`](../../prompts/extraction-guidelines.md)), `text/markdown` | `meta.fastmcp.version`, parsed from the document's `Version:` line |
+
+Host integrations retrieve it and inject it into their agent instructions; it is a resource, not a tool — hosts read it, they do not call it to perform a memory operation. The internal `prompts/*.yaml` extraction prompts are a separate runtime path and are not exposed. See [extraction-guidance.md](extraction-guidance.md) for the full design (injection paths, versioning, fallback) and [agent-integration-guide.md](../guides/agent-integration-guide.md) for the custom-host retrieval contract.
+
 ### Curation Rules Engine
 
 Three-layer rules (system > organizational > user) with override protection. System rules for secrets scanning are marked `override=true` and cannot be weakened by user rules. Users tune their own dedup thresholds via `manage_curation(action="set_rule", ...)`.

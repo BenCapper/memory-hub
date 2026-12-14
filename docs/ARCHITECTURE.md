@@ -315,7 +315,7 @@ External cluster routes:
 - *Retrieval.* Stateless per-call session focus with cross-encoder reranking and graceful cosine fallback (#58); campaign scoping and domain-tag boosting (#154); temporal awareness -- `relevant_until` expiry and `temporal_status` filtering (#282), pattern surfacing (#292).
 - *Governance and identity.* OAuth 2.1 + short-lived JWTs with service-layer RBAC enforced at the SQL level; three grant types (`client_credentials`, `authorization_code + PKCE`, `token_exchange` RFC 8693); owner/actor/driver identity with on-behalf-of authorization (#66/#284); project auto-enrollment and membership enforcement (#188/#64); write-time curation with PII blocking (#234); admin content moderation with sanitized audit mode (#45); structured audit logging on every tool call site (#67).
 - *Conversation persistence.* First-class governed threads with extraction pipeline, fork/handoff (A2A-compatible), a 4-level deletion hierarchy, legal hold, and retention sweeps (#168/#193).
-- *Surfaces.* MCP as the primary interface with action-dispatch tool profiles (#201/#202); published SDK and CLI at feature parity (#199/#200), including trace-driven extraction (#240) and Obsidian export (#245); dashboard behind oauth-proxy.
+- *Surfaces.* MCP as the primary interface with action-dispatch tool profiles (#201/#202); published SDK and CLI at feature parity (#199/#200), including trace-driven extraction (#240) and Obsidian export (#245); dashboard behind oauth-proxy; backend-managed extraction guidance exposed as the read-only `memoryhub://extraction-guidelines` resource and injected by host integrations (#687).
 - *Background agents.* Shared curation-agent framework on Valkey queues with leader election (#286); Fact Checker (#287) and Trace Reviewer (#288) deployed.
 - *Storage.* S3-compatible object storage (MinIO) for oversized memory content with prefix-in-PostgreSQL / full-in-S3 split and on-demand hydration; Valkey-backed session focus vectors for cross-encoder reranking.
 - *Deployment.* Seven-namespace OpenShift topology (`memory-hub-mcp`, `memoryhub-agents`, `memoryhub-auth`, `memoryhub-db`, `memoryhub-storage`, `embedding-model`, `reranker-model`), reproducible from `deploy-full.sh`, with backup/restore tooling (#191).
@@ -335,6 +335,7 @@ The architecture is designed to let these open questions be resolved incremental
 - [`../strategy/platform-architecture.md`](../strategy/platform-architecture.md) -- how MemoryHub composes with RAG/retrieval and enterprise system tools
 - [`agent-memory-ergonomics/design.md`](agent-memory-ergonomics/design.md) -- the design cluster covering search response shape, session focus retrieval, and project configuration (Layers 1-3 shipped 2026-04-07)
 - [`mcp-server.md`](design/mcp-server.md) -- current MCP tool surface and parameter reference
+- [`extraction-guidance.md`](design/extraction-guidance.md) -- backend-managed extraction guidance: the `memoryhub://extraction-guidelines` resource and host-injection design
 - [`memory-tree.md`](design/memory-tree.md) -- the tree memory model in detail
 - [`storage-layer.md`](design/storage-layer.md) -- pgvector usage and schema
 - [`governance.md`](design/governance.md) -- RBAC, JWT verification, audit (planned)
