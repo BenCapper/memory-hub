@@ -28,6 +28,7 @@ from contextlib import asynccontextmanager
 from fastmcp import FastMCP
 from src.core.http_auth import create_http_middleware
 from src.middleware.actionable_errors import ActionableToolErrorsMiddleware
+from src.resources.extraction_guidelines import register_extraction_guidelines_resource
 from src.tools.admin_memory import admin_memory
 from src.tools.delete_memory import delete_memory
 from src.tools.list_memory import list_memory
@@ -142,12 +143,15 @@ mcp = FastMCP(
 )
 mcp.add_middleware(ActionableToolErrorsMiddleware())
 
+_guidance_uri = register_extraction_guidelines_resource(mcp)
+
 for tool_fn in tools:
     mcp.add_tool(tool_fn)
 
 logger.info(
     "MemoryHub tool profile: %s (%d tools registered)", TOOL_PROFILE, len(tools),
 )
+logger.info("Registered extraction guidance resource: %s", _guidance_uri)
 
 
 def main():
