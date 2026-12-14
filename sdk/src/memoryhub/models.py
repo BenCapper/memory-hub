@@ -201,6 +201,21 @@ class GuidanceResult(BaseModel):
     omitted_count: int = 0
 
 
+class ExtractionGuidance(BaseModel):
+    """The canonical extraction guidance served by the read-only
+    ``memoryhub://extraction-guidelines`` MCP resource (#687).
+
+    Embedding hosts (CLI rule generation, hooks) retrieve this and add it
+    to their agent instructions; it is guidance to follow, not a memory
+    operation result.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    text: str
+    version: str = "unknown"
+
+
 class CurationRule(BaseModel):
     """A curation rule configuration."""
 

@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
@@ -33,6 +34,7 @@ from memoryhub.models import (
     ConversationThread,
     CurationRuleResult,
     DeleteResult,
+    ExtractionGuidance,
     ExtractionResult,
     GuidanceResult,
     HistoryResult,
@@ -49,6 +51,9 @@ from memoryhub.models import (
 )
 
 logger = logging.getLogger(__name__)
+#: Read-only MCP resource carrying the canonical extraction guidance (#687).
+EXTRACTION_GUIDELINES_URI = "memoryhub://extraction-guidelines"
+_GUIDANCE_VERSION_RE = re.compile(r"^Version:\s*(.+)$", re.MULTILINE)
 _CONNECTION_NEXT_ACTION = (
     "Check MEMORYHUB_URL and server availability, then run 'memoryhub doctor'."
 )
@@ -1412,6 +1417,50 @@ class MemoryHubClient:
             options={"max_hops": max_hops},
         )
         return GuidanceResult.model_validate(data)
+
+    async def get_extraction_guidelines(self) -> ExtractionGuidance:
+        """Fetch the canonical extraction guidance (#687).
+
+        Reads the read-only ``memoryhub://extraction-guidelines`` MCP
+        resource — the single authoritative guidance the server-side
+        extraction prompts and host plugins follow — so embedding hosts
+        (CLI rule generation, hooks) can add it to their agent
+        instructions. The version is parsed from the document's
+        ``Version:`` line.
+
+        Unlike tool calls, this reads a resource and requires no
+        registered session when the deployment allows unauthenticated
+        resource reads; API-key clients still register as usual on
+        connect.
+        """
+        if self._mcp is None:
+            raise MemoryHubError(
+                "Client is not connected. "
+                "Use 'async with MemoryHubClient(...)' or a _sync wrapper."
+            )
+        contents = await self._mcp.read_resource(EXTRACTION_GUIDELINES_URI)
+        texts = [
+            item.text
+            for item in contents
+            if isinstance(item, mt.TextResourceContents) and item.text
+        ]
+        text = "\n".join(texts).strip()
+        if not text:
+            raise MemoryHubError(
+                f"Resource {EXTRACTION_GUIDELINES_URI} returned no text content."
+            )
+        match = _GUIDANCE_VERSION_RE.search(text)
+        version = match.group(1).strip() if match else "unknown"
+        return ExtractionGuidance(text=text, version=version)
+
+    def get_extraction_guidelines_sync(self) -> ExtractionGuidance:
+        """Sync wrapper for :meth:`get_extraction_guidelines`."""
+
+        async def _do() -> ExtractionGuidance:
+            async with self:
+                return await self.get_extraction_guidelines()
+
+        return self._run_sync(_do())
 
     async def create_relationship(
         self,

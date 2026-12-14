@@ -188,6 +188,19 @@ when the event contains nothing durable. The guidance also defines scope,
 weight, content type, sensitive-data, and deduplication rules for candidates
 that are passed to the SDK write path.
 
+The server exposes the same guidance at runtime through the read-only
+`memoryhub://extraction-guidelines` MCP resource (#687). Retrieve it with:
+
+```python
+guidance = await client.get_extraction_guidelines()
+print(guidance.version)  # "1.0"
+# guidance.text is the full canonical document
+```
+
+Embedding hosts (rule-file generation, hooks) use this to inject the guidance
+into agent instructions; a sync wrapper `get_extraction_guidelines_sync()` is
+provided for non-async callers.
+
 ### Core operations
 
 | Method | Description |

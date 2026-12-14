@@ -24,6 +24,8 @@ from memoryhub import (
     RetrievalDefaults,
 )
 
+from memoryhub_cli.guidance import GuidanceInfo
+
 # ── Choices captured from the interactive prompt ─────────────────────────────
 
 
@@ -418,6 +420,19 @@ _HYGIENE_BLOCK = """\
 """
 
 
+_GUIDANCE_BLOCK = """\
+## Extraction guidance
+
+The canonical MemoryHub extraction guidance follows (version {version},
+source: {source}). Apply it whenever you decide what to write to memory.
+Run `memoryhub config regenerate` with the server reachable to refresh it.
+
+<memoryhub-extraction-guidelines version="{version}" source="{source}">
+{text}
+</memoryhub-extraction-guidelines>
+"""
+
+
 _CONTRADICTION_ENABLED = """\
 ## Contradiction handling
 
@@ -463,8 +478,16 @@ _PATTERN_TITLES: dict[LoadingPattern, str] = {
 }
 
 
-def render_rule_file(config: ProjectConfig) -> str:
-    """Render the full `.claude/rules/memoryhub-loading.md` for a config."""
+def render_rule_file(
+    config: ProjectConfig,
+    guidance: GuidanceInfo | None = None,
+) -> str:
+    """Render the full `.claude/rules/memoryhub-loading.md` for a config.
+
+    When *guidance* is provided, the canonical extraction guidance is
+    embedded as its own section (#687) so the agent receives the same
+    rules the server-side extraction pipelines follow.
+    """
     pattern = config.memory_loading.pattern
     pattern_block = _PATTERN_BLOCKS[pattern]
     contradiction_block = (
@@ -477,8 +500,16 @@ def render_rule_file(config: ProjectConfig) -> str:
         pattern_block,
         _CONTENT_DELIVERY_BLOCK,
         _HYGIENE_BLOCK,
-        contradiction_block,
     ]
+    if guidance is not None:
+        blocks.append(
+            _GUIDANCE_BLOCK.format(
+                version=guidance.version,
+                source=guidance.source,
+                text=guidance.text.strip(),
+            )
+        )
+    blocks.append(contradiction_block)
 
     campaigns = config.memory_loading.campaigns
     if campaigns:
@@ -637,6 +668,7 @@ def write_init_files(
     overwrite: bool = False,
     generate_hooks: bool = True,
     instruction_format: InstructionFormat = "claude-code",
+    guidance: GuidanceInfo | None = None,
 ) -> WriteResult:
     """Write `.memoryhub.yaml`, the generated rule file, and optionally hooks.
 
@@ -690,7 +722,7 @@ def write_init_files(
     legacy_backup = _backup_legacy_rule(rules_dir)
 
     yaml_path.write_text(render_yaml(config))
-    rule_path.write_text(render_rule_file(config))
+    rule_path.write_text(render_rule_file(config, guidance=guidance))
 
     hook_path = None
     settings_path = None
@@ -710,6 +742,8 @@ def write_init_files(
 def rewrite_rule_file(
     config: ProjectConfig,
     project_dir: Path,
+    *,
+    guidance: GuidanceInfo | None = None,
 ) -> WriteResult:
     """Rewrite only the rule file from a config; leave .memoryhub.yaml alone.
 
@@ -724,7 +758,7 @@ def rewrite_rule_file(
     rules_dir.mkdir(parents=True, exist_ok=True)
     legacy_backup = _backup_legacy_rule(rules_dir)
 
-    rule_path.write_text(render_rule_file(config))
+    rule_path.write_text(render_rule_file(config, guidance=guidance))
 
     return WriteResult(
         yaml_path=yaml_path,

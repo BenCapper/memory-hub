@@ -62,3 +62,11 @@ def test_bundled_plugin_guidance_snapshot_matches_canonical_doc():
     not silently serve stale guidance."""
     bundled = ROOT / "integrations/common/extraction-guidelines.md"
     assert bundled.read_text() == GUIDANCE.read_text()
+
+
+def test_bundled_cli_guidance_snapshot_matches_canonical_doc():
+    """The fallback snapshot shipped with the CLI (embedded into generated
+    rule files when the server is unreachable) must match the canonical
+    guidance byte-for-byte (#687)."""
+    bundled = ROOT / "memoryhub-cli/src/memoryhub_cli/extraction-guidelines.md"
+    assert bundled.read_text() == GUIDANCE.read_text()

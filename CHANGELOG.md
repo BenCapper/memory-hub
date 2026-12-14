@@ -16,6 +16,10 @@ Published to PyPI as [`memoryhub`](https://pypi.org/project/memoryhub/). Lives i
 
 ### [Unreleased]
 
+- **Extraction guidance retrieval (#687)**: `get_extraction_guidelines()` reads
+  the read-only `memoryhub://extraction-guidelines` resource and returns the
+  canonical guidance with its parsed version; a
+  `get_extraction_guidelines_sync()` wrapper is included for non-async callers.
 - **Actionable MCP errors (#655)**: MCP tool failures include structured
   `error` and `next_action` fields. SDK exceptions expose the recovery hint
   through `next_action`.
@@ -81,6 +85,12 @@ Published to PyPI as [`memoryhub-cli`](https://pypi.org/project/memoryhub-cli/).
 
 ### [Unreleased]
 
+- **Guidance embedding in generated rules (#687)**: `config init` and
+  `config regenerate` embed the canonical extraction guidance into the
+  generated rule file, fetched from the server's
+  `memoryhub://extraction-guidelines` resource when reachable (bundled
+  snapshot fallback, surfaced to the user). The generated file records the
+  guidance source and version.
 - **Canonical extraction guidance (#686)**: The generated rule file's memory-hygiene section references `prompts/extraction-guidelines.md` (version 1.0). Run `memoryhub config regenerate` to refresh an existing rule file.
 - **SessionStart diagnostics (#655)**: Generated hooks explain why MemoryHub
   memories could not be loaded and recommend a recovery action while allowing
@@ -115,6 +125,13 @@ OpenShift; not published as a package.
 
 ### [Unreleased]
 
+- **Extraction guidance resource (#687)**: the server exposes the canonical
+  guidance as the read-only MCP resource `memoryhub://extraction-guidelines`
+  with machine-readable version metadata
+  (`meta.fastmcp.version`, parsed from the document's `Version:` line).
+  Host integrations retrieve it and inject it into their agent
+  instructions; the internal `prompts/*.yaml` extraction prompts remain a
+  separate runtime path.
 - **Canonical extraction guidance (#686)**: `memory`, `write_memory`, and
   `update_memory` content descriptions reference
   [`prompts/extraction-guidelines.md`](../prompts/extraction-guidelines.md)
@@ -219,6 +236,15 @@ and [`integrations/opencode/`](integrations/opencode/). Published as
 
 ### [Unreleased]
 
+- **Extraction guidance retrieval and injection (#687)**: Both plugins fetch
+  the canonical extraction guidance from the
+  `memoryhub://extraction-guidelines` resource once per session and inject it
+  into their existing system-instruction paths alongside the bundled memory
+  protocol (OpenCode V1 system transform, OpenCode V2 context hook, OpenClaw
+  `before_prompt_build`). When the resource is unreachable the plugins fall
+  back to a bundled guidance snapshot with an explicit warning; the snapshot
+  is pinned byte-for-byte to the canonical document by
+  `tests/test_extraction_guidance.py`.
 - **Shared plugin core (#622)**: Common configuration, MCP client and session
   lifecycle, tool mapping, and recall logic are bundled with the plugin while
   host-specific registration and tool result shapes remain in each adapter.

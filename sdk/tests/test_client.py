@@ -6,9 +6,10 @@ from dataclasses import dataclass, field
 from unittest.mock import AsyncMock, patch
 
 import httpx
+import mcp.types as mt
 import pytest
 
-from memoryhub.client import MemoryHubClient
+from memoryhub.client import EXTRACTION_GUIDELINES_URI, MemoryHubClient
 from memoryhub.config import ProjectConfig, RetrievalDefaults
 from memoryhub.exceptions import (
     AuthenticationError,
@@ -430,6 +431,55 @@ async def test_get_guidance_calls_the_guidance_action(client):
     assert forwarded["max_hops"] == 2
     assert result.guidance_text == "Promote after the canary holds."
     assert result.hop_count == 2
+
+
+# ── get_extraction_guidelines (#687) ────────────────────────────────────────
+
+
+def _text_resource(text: str) -> mt.TextResourceContents:
+    return mt.TextResourceContents(
+        uri=EXTRACTION_GUIDELINES_URI,
+        mimeType="text/markdown",
+        text=text,
+    )
+
+
+async def test_get_extraction_guidelines_reads_the_resource(client):
+    c, mock_mcp = client
+    mock_mcp.read_resource.return_value = [
+        _text_resource(
+            "# MemoryHub Extraction Guidelines\n\nVersion: 1.0\n\n"
+            "## Extract\n- rule one\n"
+        )
+    ]
+    result = await c.get_extraction_guidelines()
+
+    mock_mcp.read_resource.assert_awaited_once_with(EXTRACTION_GUIDELINES_URI)
+    assert result.version == "1.0"
+    assert "## Extract" in result.text
+    assert "rule one" in result.text
+
+
+async def test_get_extraction_guidelines_version_defaults_when_line_missing(client):
+    c, mock_mcp = client
+    mock_mcp.read_resource.return_value = [
+        _text_resource("# Guidance with no version line\n")
+    ]
+    result = await c.get_extraction_guidelines()
+    assert result.version == "unknown"
+
+
+async def test_get_extraction_guidelines_rejects_empty_content(client):
+    c, mock_mcp = client
+    mock_mcp.read_resource.return_value = []
+    with pytest.raises(MemoryHubError, match="no text content"):
+        await c.get_extraction_guidelines()
+
+
+async def test_get_extraction_guidelines_requires_a_connection():
+    c = _make_client()
+    with pytest.raises(MemoryHubError, match="not connected"):
+        await c.get_extraction_guidelines()
 
 
 async def test_search_applies_project_config_retrieval_defaults():

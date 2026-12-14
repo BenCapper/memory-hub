@@ -6,6 +6,11 @@ All notable changes to the `memoryhub` SDK package.
 
 - Expose MCP tool error recovery guidance through the `next_action` attribute
   on SDK exceptions.
+- `get_extraction_guidelines()` reads the read-only
+  `memoryhub://extraction-guidelines` MCP resource (#687) and returns the
+  canonical extraction guidance with its parsed version, so embedding hosts
+  (CLI rule generation, hooks) can inject the same rules the server-side
+  pipelines follow. A `get_extraction_guidelines_sync()` wrapper is included.
 - Document the canonical extraction guidance
   ([`prompts/extraction-guidelines.md`](../prompts/extraction-guidelines.md),
   version 1.0) in the README and the `Extractor` ABC docstring, so trace

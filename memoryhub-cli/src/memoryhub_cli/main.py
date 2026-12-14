@@ -158,6 +158,30 @@ thread_app = typer.Typer(
 app.add_typer(thread_app, name="thread")
 
 
+def _resolve_guidance(output: OutputFormat):
+    """Resolve the extraction guidance to embed in a generated rule file.
+
+    Prefers the live ``memoryhub://extraction-guidelines`` resource and
+    falls back to the snapshot bundled with the CLI. The fallback is
+    surfaced to the user so a stale/embedded copy is an explicit
+    diagnostic, never a silent no-op (#687).
+    """
+    from memoryhub_cli.guidance import resolve_guidance
+
+    url = get_server_url()
+    api_key = get_api_key() if url else None
+    guidance = resolve_guidance(url, api_key)
+    if guidance.source == "bundled" and url:
+        message = (
+            "Could not reach the MemoryHub server; embedding the bundled "
+            f"extraction guidance (version {guidance.version}). Re-run "
+            "'memoryhub config regenerate' with the server reachable to "
+            "refresh it."
+        )
+        err_console.print(f"[yellow]{message}[/yellow]", markup=False)
+    return guidance
+
+
 def _get_client(
     output: OutputFormat = OutputFormat.table,
     *,
@@ -1184,6 +1208,9 @@ def config_init(
             project_dir,
             overwrite=force,
             instruction_format=instruction_format,  # type: ignore[arg-type]
+            guidance=(
+                _resolve_guidance(output) if instruction_format == "claude-code" else None
+            ),
         )
     except FileExistsError as exc:
         handle_error("file_exists", str(exc), output, EXIT_CLIENT_ERROR)
@@ -1323,7 +1350,7 @@ def config_regenerate(
     except ConfigError as exc:
         handle_error("invalid_config", str(exc), output, EXIT_CLIENT_ERROR)
 
-    result = rewrite_rule_file(config, project_dir)
+    result = rewrite_rule_file(config, project_dir, guidance=_resolve_guidance(output))
     console.print(f"[green]Regenerated {result.rule_path}[/green]")  # noqa: T201
     if result.legacy_backup is not None:
         console.print(  # noqa: T201

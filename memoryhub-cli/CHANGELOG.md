@@ -4,6 +4,12 @@ All notable changes to the `memoryhub-cli` package.
 
 ## [Unreleased]
 
+- `memoryhub config init` and `config regenerate` embed the canonical
+  extraction guidance into the generated rule file (#687). The guidance is
+  fetched from the server's read-only `memoryhub://extraction-guidelines`
+  resource when reachable and falls back to the snapshot bundled with the
+  CLI otherwise; the generated file records the source and version, and the
+  fallback is surfaced to the user rather than applied silently.
 - Generated SessionStart hooks report missing credentials, URL, CLI, or
   connection/search failures with a recovery action while keeping the session
   available.
