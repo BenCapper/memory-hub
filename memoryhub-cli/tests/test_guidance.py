@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-
-import pytest
+from types import SimpleNamespace
 
 from memoryhub_cli.guidance import (
     GuidanceInfo,
@@ -41,17 +40,13 @@ def test_resolve_guidance_prefers_server(monkeypatch):
             captured["api_key"] = api_key
 
         async def __aenter__(self):
-            from memoryhub.models import ExtractionGuidance
-
             return self
 
         async def __aexit__(self, *args):
             return None
 
         async def get_extraction_guidelines(self):
-            from memoryhub.models import ExtractionGuidance
-
-            return ExtractionGuidance(
+            return SimpleNamespace(
                 text="# MemoryHub Extraction Guidelines\n\nVersion: 9.9\n",
                 version="9.9",
             )
@@ -81,12 +76,40 @@ def test_resolve_guidance_falls_back_to_bundled_on_failure(monkeypatch):
     info = resolve_guidance("https://memoryhub.example/mcp/", "mh-dev-test")
     assert info.source == "bundled"
     assert info.version == "1.0"
+    # The underlying cause is carried so the user-facing diagnostic does
+    # not mask it behind a generic "could not reach the server" message.
+    assert info.fetch_error == "RuntimeError: server unreachable"
+
+
+def test_resolve_guidance_reports_sdk_too_old_for_the_method(monkeypatch):
+    """A released SDK without get_extraction_guidelines degrades to the
+    bundled snapshot, and the diagnostic says it is an SDK problem."""
+
+    class OldSdkClient:
+        def __init__(self, url, api_key):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        # No get_extraction_guidelines attribute — SDK < the version that
+        # added it.
+
+    monkeypatch.setattr("memoryhub.MemoryHubClient", OldSdkClient)
+    info = resolve_guidance("https://memoryhub.example/mcp/", "mh-dev-test")
+    assert info.source == "bundled"
+    assert "AttributeError" in info.fetch_error
+    assert "get_extraction_guidelines" in info.fetch_error
 
 
 def test_resolve_guidance_bundled_when_no_url():
     info = resolve_guidance(None, None)
     assert info.source == "bundled"
     assert info.version == "1.0"
+    assert info.fetch_error is None
 
 
 # ── Rule-file embedding ──────────────────────────────────────────────────────
@@ -104,8 +127,8 @@ def _guidance(version="1.0", source="server"):
 
 
 def test_render_rule_file_embeds_guidance_section():
-    from tests.test_project_config import _choices, build_project_config
     from memoryhub_cli.project_config import render_rule_file
+    from tests.test_project_config import _choices, build_project_config
 
     cfg = build_project_config(_choices(session_shape="broad", pattern="eager"))
     out = render_rule_file(cfg, guidance=_guidance())
@@ -120,8 +143,8 @@ def test_render_rule_file_embeds_guidance_section():
 
 
 def test_render_rule_file_without_guidance_has_no_section():
-    from tests.test_project_config import _choices, build_project_config
     from memoryhub_cli.project_config import render_rule_file
+    from tests.test_project_config import _choices, build_project_config
 
     cfg = build_project_config(_choices(session_shape="broad", pattern="eager"))
     out = render_rule_file(cfg)
@@ -130,8 +153,8 @@ def test_render_rule_file_without_guidance_has_no_section():
 
 
 def test_rewrite_rule_file_embeds_guidance(tmp_path):
-    from tests.test_project_config import _choices, build_project_config
     from memoryhub_cli.project_config import rewrite_rule_file
+    from tests.test_project_config import _choices, build_project_config
 
     cfg = build_project_config(_choices(session_shape="broad", pattern="eager"))
     result = rewrite_rule_file(cfg, tmp_path, guidance=_guidance(version="2.0"))

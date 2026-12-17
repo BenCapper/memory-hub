@@ -172,11 +172,13 @@ def _resolve_guidance(output: OutputFormat):
     api_key = get_api_key() if url else None
     guidance = resolve_guidance(url, api_key)
     if guidance.source == "bundled" and url:
+        detail = f" ({guidance.fetch_error})" if guidance.fetch_error else ""
         message = (
-            "Could not reach the MemoryHub server; embedding the bundled "
-            f"extraction guidance (version {guidance.version}). Re-run "
-            "'memoryhub config regenerate' with the server reachable to "
-            "refresh it."
+            "Could not fetch the extraction guidance from the MemoryHub "
+            f"server{detail}; embedding the bundled copy (version "
+            f"{guidance.version}). Re-run 'memoryhub config regenerate' "
+            "with the server reachable to refresh it. If the error is an "
+            "AttributeError, upgrade the installed memoryhub SDK."
         )
         err_console.print(f"[yellow]{message}[/yellow]", markup=False)
     return guidance

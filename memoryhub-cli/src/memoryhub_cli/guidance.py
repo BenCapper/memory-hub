@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 #: Read-only MCP resource carrying the canonical guidance (#687).
@@ -35,6 +35,12 @@ class GuidanceInfo:
     text: str
     version: str
     source: str  # "server" | "bundled"
+    #: Why the server fetch failed, when it was attempted and fell back.
+    #: Surfaced in the user-facing diagnostic so the cause — an
+    #: unreachable server, an auth failure, or an installed SDK too old
+    #: to have ``get_extraction_guidelines`` — is not masked by a generic
+    #: "could not reach the server" message.
+    fetch_error: str | None = None
 
 
 def parse_guidance_version(text: str) -> str:
@@ -74,15 +80,21 @@ def resolve_guidance(
 ) -> GuidanceInfo:
     """Resolve the guidance to embed, preferring the live resource.
 
-    Never raises: when no URL is configured or the server cannot be
-    reached within :data:`FETCH_TIMEOUT_SECONDS`, the bundled snapshot
-    is returned so rule generation always embeds *some* guidance.
-    Callers surface the fallback to the user (see ``main.py``) so the
-    behaviour is an explicit diagnostic, not a silent no-op.
+    Never raises: when no URL is configured or the fetch fails within
+    :data:`FETCH_TIMEOUT_SECONDS`, the bundled snapshot is returned so
+    rule generation always embeds *some* guidance. When a fetch was
+    attempted and failed, the returned :class:`GuidanceInfo` carries the
+    underlying error in ``fetch_error``; callers surface the fallback to
+    the user (see ``main.py``) so the behaviour is an explicit
+    diagnostic, not a silent no-op.
     """
     if url:
         try:
             return _fetch_from_server(url, api_key)
-        except Exception:  # noqa: BLE001 - any failure falls back
-            pass
+        except Exception as exc:  # noqa: BLE001 - any failure falls back
+            bundled = load_bundled_guidance()
+            return replace(
+                bundled,
+                fetch_error=f"{type(exc).__name__}: {exc}",
+            )
     return load_bundled_guidance()
